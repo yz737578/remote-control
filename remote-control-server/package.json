@@ -8,14 +8,19 @@
     "dev": "nodemon server.js"
   },
   "dependencies": {
+    "cors": "^2.8.5",
     "express": "^4.18.2",
     "socket.io": "^4.7.2",
-    "cors": "^2.8.5"
+    "wake_on_lan": "^1.0.0"
   },
   "devDependencies": {
     "nodemon": "^3.0.1"
   },
-  "keywords": ["remote-control", "server", "socket.io"],
+  "keywords": [
+    "remote-control",
+    "server",
+    "socket.io"
+  ],
   "author": "",
   "license": "MIT"
 }

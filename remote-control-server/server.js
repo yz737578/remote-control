@@ -3,6 +3,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
 const path = require('path');
+const wol = require('wake_on_lan');
 
 const app = express();
 
@@ -152,6 +153,95 @@ io.on('connection', (socket) => {
     }
   });
 
+  // 监听Wake-on-LAN请求（由客户端转发或直接由服务器发送）
+  socket.on('wake-on-lan', (data) => {
+    console.log(`Received Wake-on-LAN request:`, data);
+    
+    const { macAddress, broadcastAddress } = data;
+    
+    if (!macAddress) {
+      socket.emit('wol-result', {
+        success: false,
+        message: 'MAC地址未提供'
+      });
+      return;
+    }
+    
+    // 使用默认广播地址或自定义地址
+    const broadcast = broadcastAddress || '255.255.255.255';
+    
+    try {
+      wol.wake(macAddress, { address: broadcast }, (error) => {
+        if (error) {
+          console.error('❌ Wake-on-LAN发送失败:', error);
+          socket.emit('wol-result', {
+            success: false,
+            message: `Wake-on-LAN发送失败: ${error.message}`,
+            macAddress
+          });
+        } else {
+          console.log(`✅ Wake-on-LAN魔术包已发送到: ${macAddress}`);
+          socket.emit('wol-result', {
+            success: true,
+            message: `Wake-on-LAN魔术包已发送到 ${macAddress}`,
+            macAddress
+          });
+        }
+      });
+    } catch (error) {
+      console.error('❌ Wake-on-LAN异常:', error);
+      socket.emit('wol-result', {
+        success: false,
+        message: `Wake-on-LAN异常: ${error.message}`,
+        macAddress
+      });
+    }
+  });
+
+  // 监听批量Wake-on-LAN请求
+  socket.on('wake-on-lan-batch', (data) => {
+    console.log(`Received batch Wake-on-LAN request:`, data);
+    
+    const { macAddresses, broadcastAddress } = data;
+    const results = [];
+    
+    const broadcast = broadcastAddress || '255.255.255.255';
+    
+    macAddresses.forEach((macAddress) => {
+      try {
+        wol.wake(macAddress, { address: broadcast }, (error) => {
+          if (error) {
+            console.error(`❌ Wake-on-LAN发送失败 (${macAddress}):`, error);
+            results.push({
+              macAddress,
+              success: false,
+              message: `发送失败: ${error.message}`
+            });
+          } else {
+            console.log(`✅ Wake-on-LAN魔术包已发送到: ${macAddress}`);
+            results.push({
+              macAddress,
+              success: true,
+              message: `魔术包已发送`
+            });
+          }
+        });
+      } catch (error) {
+        console.error(`❌ Wake-on-LAN异常 (${macAddress}):`, error);
+        results.push({
+          macAddress,
+          success: false,
+          message: `异常: ${error.message}`
+        });
+      }
+    });
+    
+    // 延迟发送结果，等待所有魔术包发送完成
+    setTimeout(() => {
+      socket.emit('wol-batch-result', { results });
+    }, 1000);
+  });
+
   // 当客户端断开连接时
   socket.on('disconnect', () => {
     console.log(`Client disconnected: ${socket.id}`);
@@ -255,6 +345,96 @@ app.post('/api/execute-batch', (req, res) => {
   res.json({
     results
   });
+});
+
+// Wake-on-LAN API
+app.post('/api/wol', (req, res) => {
+  const { macAddress, broadcastAddress } = req.body;
+  
+  if (!macAddress) {
+    return res.status(400).json({
+      success: false,
+      message: 'MAC地址未提供'
+    });
+  }
+  
+  const broadcast = broadcastAddress || '255.255.255.255';
+  
+  try {
+    wol.wake(macAddress, { address: broadcast }, (error) => {
+      if (error) {
+        console.error('❌ Wake-on-LAN API发送失败:', error);
+        res.json({
+          success: false,
+          message: `Wake-on-LAN发送失败: ${error.message}`,
+          macAddress
+        });
+      } else {
+        console.log(`✅ Wake-on-LAN API魔术包已发送到: ${macAddress}`);
+        res.json({
+          success: true,
+          message: `Wake-on-LAN魔术包已发送到 ${macAddress}`,
+          macAddress
+        });
+      }
+    });
+  } catch (error) {
+    console.error('❌ Wake-on-LAN API异常:', error);
+    res.status(500).json({
+      success: false,
+      message: `Wake-on-LAN异常: ${error.message}`,
+      macAddress
+    });
+  }
+});
+
+// 批量Wake-on-LAN API
+app.post('/api/wol-batch', (req, res) => {
+  const { macAddresses, broadcastAddress } = req.body;
+  
+  if (!macAddresses || !Array.isArray(macAddresses)) {
+    return res.status(400).json({
+      success: false,
+      message: 'MAC地址列表未提供或格式错误'
+    });
+  }
+  
+  const broadcast = broadcastAddress || '255.255.255.255';
+  const results = [];
+  
+  macAddresses.forEach((macAddress) => {
+    try {
+      wol.wake(macAddress, { address: broadcast }, (error) => {
+        if (error) {
+          console.error(`❌ Wake-on-LAN批量发送失败 (${macAddress}):`, error);
+          results.push({
+            macAddress,
+            success: false,
+            message: `发送失败: ${error.message}`
+          });
+        } else {
+          console.log(`✅ Wake-on-LAN批量魔术包已发送到: ${macAddress}`);
+          results.push({
+            macAddress,
+            success: true,
+            message: `魔术包已发送`
+          });
+        }
+      });
+    } catch (error) {
+      console.error(`❌ Wake-on-LAN批量异常 (${macAddress}):`, error);
+      results.push({
+        macAddress,
+        success: false,
+        message: `异常: ${error.message}`
+      });
+    }
+  });
+  
+  // 延迟响应，等待所有魔术包发送完成
+  setTimeout(() => {
+    res.json({ results });
+  }, 1000);
 });
 
 const PORT = process.env.PORT || 3000;

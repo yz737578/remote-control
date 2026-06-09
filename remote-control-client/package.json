@@ -11,12 +11,17 @@
   },
   "dependencies": {
     "socket.io-client": "^4.7.2",
-    "systeminformation": "^5.21.20"
+    "systeminformation": "^5.21.20",
+    "wake_on_lan": "^1.0.0"
   },
   "devDependencies": {
     "nodemon": "^3.0.1"
   },
-  "keywords": ["remote-control", "client", "socket.io"],
+  "keywords": [
+    "remote-control",
+    "client",
+    "socket.io"
+  ],
   "author": "",
   "license": "MIT"
 }

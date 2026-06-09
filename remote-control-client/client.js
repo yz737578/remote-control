@@ -2,10 +2,11 @@ const { io } = require('socket.io-client');
 const si = require('systeminformation');
 const { exec } = require('child_process');
 const os = require('os');
+const wol = require('wake_on_lan');
 
 // 服务器配置
-const SERVER_URL = 'http://3.52.2.70:3000';
-
+// const SERVER_URL = 'http://3.52.2.70:3000';
+const SERVER_URL = 'http://192.168.10.106:3000';
 console.log(`🔌 启动远程控制客户端...`);
 console.log(`📡 连接到服务器: ${SERVER_URL}`);
 
@@ -287,6 +288,38 @@ socket.on('command', (data) => {
   const { command, appPath } = data;
   executeCommand(command, appPath);
 });
+
+// 接收Wake-on-LAN指令
+socket.on('wol', (data) => {
+  console.log(`📥 收到Wake-on-LAN指令:`, data);
+  
+  const { macAddress, broadcastAddress } = data;
+  wakeOnLan(macAddress, broadcastAddress);
+});
+
+// Wake-on-LAN 功能
+function wakeOnLan(macAddress, broadcastAddress) {
+  if (!macAddress) {
+    console.error('❌ Wake-on-LAN失败: MAC地址未提供');
+    return;
+  }
+  
+  const broadcast = broadcastAddress || '255.255.255.255';
+  
+  console.log(`🔔 正在发送Wake-on-LAN魔术包到 ${macAddress}...`);
+  
+  try {
+    wol.wake(macAddress, { address: broadcast }, (error) => {
+      if (error) {
+        console.error(`❌ Wake-on-LAN发送失败:`, error.message);
+      } else {
+        console.log(`✅ Wake-on-LAN魔术包已成功发送到 ${macAddress}`);
+      }
+    });
+  } catch (error) {
+    console.error(`❌ Wake-on-LAN异常:`, error.message);
+  }
+}
 
 // 断开连接
 socket.on('disconnect', (reason) => {

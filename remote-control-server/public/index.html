@@ -325,6 +325,40 @@
                 <button class="btn btn-success" onclick="sendCommand()">发送单个指令</button>
                 <button class="btn btn-success" onclick="sendBatchCommand()">批量发送指令</button>
             </div>
+
+            <!-- Wake-on-LAN 控制卡片 -->
+            <div class="card">
+                <h2>🔌 Wake-on-LAN (网络唤醒)</h2>
+                <p style="color: #666; margin-bottom: 15px;">
+                    通过发送魔术包唤醒局域网内的电脑。确保目标电脑的网卡和BIOS支持Wake-on-LAN功能。
+                </p>
+                
+                <div class="form-group">
+                    <label for="wolClientSelect">选择目标客户端:</label>
+                    <select id="wolClientSelect">
+                        <option value="">-- 选择客户端 --</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="wolMacAddress">MAC地址:</label>
+                    <input type="text" id="wolMacAddress" placeholder="例如: 00:11:22:33:44:55" />
+                    <small style="color: #666; display: block; margin-top: 5px;">
+                        可以手动输入MAC地址，或从已连接的客户端中选择
+                    </small>
+                </div>
+
+                <div class="form-group">
+                    <label for="wolBroadcast">广播地址 (可选):</label>
+                    <input type="text" id="wolBroadcast" placeholder="255.255.255.255" value="255.255.255.255" />
+                    <small style="color: #666; display: block; margin-top: 5px;">
+                        默认使用255.255.255.255广播到整个局域网
+                    </small>
+                </div>
+
+                <button class="btn btn-primary" onclick="sendWol()">🔔 发送唤醒信号</button>
+                <button class="btn btn-secondary" onclick="sendWolBatch()">📡 批量唤醒所有客户端</button>
+            </div>
         </div>
 
         <!-- 日志区域 -->
@@ -352,6 +386,7 @@
                 registeredClients = clients;
                 renderClientList();
                 updateTargetSelect();
+                updateWolClientSelect();
             });
         };
 
@@ -372,6 +407,9 @@
                         </span>
                         <small style="color: #666; margin-top: 5px; display: block;">
                             ${client.osType} ${client.osVersion} - ${client.cpuCount} CPU
+                        </small>
+                        <small style="color: #888; margin-top: 2px; display: block;">
+                            MAC: ${client.macAddress}
                         </small>
                     </div>
                 `;
@@ -516,11 +554,98 @@
             addLog('info', '批量指令发送完成');
         });
 
+        // Wake-on-LAN: 更新客户端选择框
+        function updateWolClientSelect() {
+            const select = document.getElementById('wolClientSelect');
+            select.innerHTML = '<option value="">-- 选择客户端 --</option>';
+
+            registeredClients.forEach(client => {
+                const option = document.createElement('option');
+                option.value = client.macAddress;
+                option.textContent = `${client.hostname} (${client.macAddress})`;
+                select.appendChild(option);
+            });
+        }
+
+        // Wake-on-LAN: 监听客户端选择变化
+        document.getElementById('wolClientSelect').addEventListener('change', function() {
+            const macAddress = this.value;
+            if (macAddress) {
+                document.getElementById('wolMacAddress').value = macAddress;
+                addLog('info', `已选择客户端 MAC地址: ${macAddress}`);
+            }
+        });
+
+        // Wake-on-LAN: 发送单个唤醒信号
+        function sendWol() {
+            const macAddress = document.getElementById('wolMacAddress').value.trim();
+            const broadcastAddress = document.getElementById('wolBroadcast').value.trim();
+
+            if (!macAddress) {
+                addLog('error', '请输入MAC地址');
+                return;
+            }
+
+            // 验证MAC地址格式
+            const macRegex = /^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/;
+            if (!macRegex.test(macAddress)) {
+                addLog('error', 'MAC地址格式不正确，请使用正确的格式 (例如: 00:11:22:33:44:55)');
+                return;
+            }
+
+            addLog('info', `正在发送Wake-on-LAN魔术包到 ${macAddress}...`);
+
+            socket.emit('wake-on-lan', {
+                macAddress,
+                broadcastAddress: broadcastAddress || '255.255.255.255'
+            });
+        }
+
+        // Wake-on-LAN: 批量唤醒所有客户端
+        function sendWolBatch() {
+            if (registeredClients.length === 0) {
+                addLog('error', '没有可唤醒的客户端');
+                return;
+            }
+
+            const macAddresses = registeredClients.map(client => client.macAddress);
+            const broadcastAddress = document.getElementById('wolBroadcast').value.trim();
+
+            addLog('info', `正在向 ${macAddresses.length} 个客户端发送Wake-on-LAN魔术包...`);
+
+            socket.emit('wake-on-lan-batch', {
+                macAddresses,
+                broadcastAddress: broadcastAddress || '255.255.255.255'
+            });
+        }
+
+        // 监听Wake-on-LAN结果
+        socket.on('wol-result', (result) => {
+            if (result.success) {
+                addLog('success', result.message);
+            } else {
+                addLog('error', result.message);
+            }
+        });
+
+        // 监听批量Wake-on-LAN结果
+        socket.on('wol-batch-result', (data) => {
+            data.results.forEach(result => {
+                if (result.success) {
+                    addLog('success', `Wake-on-LAN已发送: ${result.macAddress}`);
+                } else {
+                    addLog('error', `Wake-on-LAN失败: ${result.macAddress} - ${result.message}`);
+                }
+            });
+            addLog('info', '批量Wake-on-LAN发送完成');
+        });
+
         // 监听客户端列表更新
         socket.on('client-list-updated', (clients) => {
             registeredClients = clients;
             renderClientList();
             updateTargetSelect();
+            updateWolClientSelect();
             addLog('info', `客户端列表更新: 在线客户端 ${clients.length} 个`);
         });
 
