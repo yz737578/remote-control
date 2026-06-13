@@ -644,6 +644,187 @@
                 socket.disconnect();
                 window.location.href = '/login.html';
             };
+
+            // 监听客户端屏幕尺寸信息
+            socket.on('client-screen-size', (data) => {
+                // 只更新当前监控客户端的屏幕尺寸
+                if (data.clientId === currentMonitorClientId) {
+                    clientScreenSize = { width: data.width, height: data.height };
+                    console.log(`📐 客户端屏幕尺寸: ${data.width}x${data.height}`);
+                }
+            });
+
+            // ==================== 远程控制功能 ====================
+            let isRemoteControlMode = false;
+            let clientScreenSize = { width: 1920, height: 1080 }; // 默认客户端屏幕尺寸
+
+            // 设置控制模式
+            window.setControlMode = function(mode) {
+                console.log('🔄 setControlMode called with:', mode, 'isMonitoring:', isMonitoring);
+                isRemoteControlMode = mode === 'control';
+                const overlay = document.getElementById('remoteControlOverlay');
+                const keyboardGroup = document.getElementById('keyboardInputGroup');
+                
+                if (isRemoteControlMode && isMonitoring) {
+                    overlay.style.display = 'block';
+                    keyboardGroup.style.display = 'block';
+                    addLog('info', '已切换到远程控制模式');
+                    console.log('✅ 远程控制模式已启用，Overlay显示');
+                } else {
+                    overlay.style.display = 'none';
+                    keyboardGroup.style.display = 'none';
+                    if (isRemoteControlMode && !isMonitoring) {
+                        addLog('error', '请先开始监控再启用远程控制');
+                        document.querySelector('input[name="controlMode"][value="view"]').checked = true;
+                        isRemoteControlMode = false;
+                        console.log('❌ 无法启用远程控制：未开始监控');
+                    }
+                }
+            }
+
+            // 获取屏幕显示区域的坐标转换
+            function getScreenCoordinates(clientX, clientY) {
+                const screenImage = document.getElementById('screenImage');
+                const rect = screenImage.getBoundingClientRect();
+                
+                const scaleX = clientScreenSize.width / rect.width;
+                const scaleY = clientScreenSize.height / rect.height;
+                
+                const x = Math.round((clientX - rect.left) * scaleX);
+                const y = Math.round((clientY - rect.top) * scaleY);
+                
+                return { x, y };
+            }
+
+            // 设置远程控制事件监听
+            function setupRemoteControlEvents() {
+                const overlay = document.getElementById('remoteControlOverlay');
+                console.log('✅ 远程控制Overlay元素:', overlay);
+                
+                // 鼠标移动
+                overlay.addEventListener('mousemove', (e) => {
+                    console.log('🔍 mousemove事件触发 - isRemoteControlMode:', isRemoteControlMode, 'currentMonitorClientId:', currentMonitorClientId);
+                    if (!isRemoteControlMode || !currentMonitorClientId) {
+                        console.log('⏭️ 跳过 - 远程控制模式未启用或未选择监控目标');
+                        return;
+                    }
+                    
+                    const coords = getScreenCoordinates(e.clientX, e.clientY);
+                    console.log('🖱️ 发送远程鼠标移动:', coords, '目标:', currentMonitorClientId);
+                    socket.emit('remote-mouse-move', {
+                        targetClientId: currentMonitorClientId,
+                        x: coords.x,
+                        y: coords.y
+                    });
+                });
+                
+                // 鼠标点击
+                overlay.addEventListener('click', (e) => {
+                    if (!isRemoteControlMode || !currentMonitorClientId) return;
+                    
+                    const coords = getScreenCoordinates(e.clientX, e.clientY);
+                    
+                    socket.emit('remote-mouse-move', {
+                        targetClientId: currentMonitorClientId,
+                        x: coords.x,
+                        y: coords.y
+                    });
+                    
+                    setTimeout(() => {
+                        socket.emit('remote-mouse-click', {
+                            targetClientId: currentMonitorClientId,
+                            button: 'left',
+                            double: false
+                        });
+                    }, 50);
+                    
+                    addLog('info', `远程点击: (${coords.x}, ${coords.y})`);
+                });
+                
+                // 鼠标右键
+                overlay.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    if (!isRemoteControlMode || !currentMonitorClientId) return;
+                    
+                    const coords = getScreenCoordinates(e.clientX, e.clientY);
+                    
+                    socket.emit('remote-mouse-move', {
+                        targetClientId: currentMonitorClientId,
+                        x: coords.x,
+                        y: coords.y
+                    });
+                    
+                    setTimeout(() => {
+                        socket.emit('remote-mouse-click', {
+                            targetClientId: currentMonitorClientId,
+                            button: 'right',
+                            double: false
+                        });
+                    }, 50);
+                    
+                    addLog('info', `远程右键: (${coords.x}, ${coords.y})`);
+                });
+                
+                // 鼠标滚轮
+                overlay.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    if (!isRemoteControlMode || !currentMonitorClientId) return;
+                    
+                    const scrollX = e.deltaX > 0 ? 3 : (e.deltaX < 0 ? -3 : 0);
+                    const scrollY = e.deltaY > 0 ? -3 : (e.deltaY < 0 ? 3 : 0);
+                    
+                    socket.emit('remote-mouse-scroll', {
+                        targetClientId: currentMonitorClientId,
+                        x: scrollX,
+                        y: scrollY
+                    });
+                });
+            }
+
+            // 处理远程键盘输入
+            window.handleRemoteKeyboard = function(event) {
+                if (event.key === 'Enter') {
+                    sendRemoteText();
+                }
+            }
+
+            // 发送远程文本
+            window.sendRemoteText = function() {
+                const input = document.getElementById('remoteKeyboardInput');
+                const text = input.value;
+                
+                if (!text || !currentMonitorClientId) return;
+                
+                socket.emit('remote-key-type', {
+                    targetClientId: currentMonitorClientId,
+                    text: text
+                });
+                
+                addLog('info', `发送文本: ${text}`);
+                input.value = '';
+            }
+
+            // 初始化远程控制事件
+            console.log('📡 初始化远程控制事件...');
+            setupRemoteControlEvents();
+            console.log('✅ 远程控制事件初始化完成');
+
+            // 快捷键切换控制模式
+            document.addEventListener('keydown', (e) => {
+                if (e.ctrlKey && e.altKey && e.key === 'c') {
+                    e.preventDefault();
+                    const controlRadio = document.querySelector('input[name="controlMode"][value="control"]');
+                    const viewRadio = document.querySelector('input[name="controlMode"][value="view"]');
+                    
+                    if (isRemoteControlMode) {
+                        viewRadio.checked = true;
+                        setControlMode('view');
+                    } else {
+                        controlRadio.checked = true;
+                        setControlMode('control');
+                    }
+                }
+            });
         };
 
         // 渲染客户端列表
@@ -953,179 +1134,6 @@ function stopScreenMonitor() {
     document.getElementById('screenPlaceholder').style.display = 'flex';
 }
 
-// ==================== 远程控制功能 ====================
-let isRemoteControlMode = false;
-let clientScreenSize = { width: 1920, height: 1080 }; // 默认客户端屏幕尺寸
-
-// 设置控制模式
-function setControlMode(mode) {
-    isRemoteControlMode = mode === 'control';
-    const overlay = document.getElementById('remoteControlOverlay');
-    const keyboardGroup = document.getElementById('keyboardInputGroup');
-    
-    if (isRemoteControlMode && isMonitoring) {
-        overlay.style.display = 'block';
-        keyboardGroup.style.display = 'block';
-        addLog('info', '已切换到远程控制模式');
-    } else {
-        overlay.style.display = 'none';
-        keyboardGroup.style.display = 'none';
-        if (isRemoteControlMode && !isMonitoring) {
-            addLog('error', '请先开始监控再启用远程控制');
-            // 切换回查看模式
-            document.querySelector('input[name="controlMode"][value="view"]').checked = true;
-            isRemoteControlMode = false;
-        }
-    }
-}
-
-// 获取屏幕显示区域的坐标转换
-function getScreenCoordinates(clientX, clientY) {
-    const screenImage = document.getElementById('screenImage');
-    const rect = screenImage.getBoundingClientRect();
-    
-    // 计算相对于图片显示区域的坐标比例
-    const scaleX = clientScreenSize.width / rect.width;
-    const scaleY = clientScreenSize.height / rect.height;
-    
-    const x = Math.round((clientX - rect.left) * scaleX);
-    const y = Math.round((clientY - rect.top) * scaleY);
-    
-    return { x, y };
-}
-
-// 设置远程控制事件监听
-function setupRemoteControlEvents() {
-    const overlay = document.getElementById('remoteControlOverlay');
-    
-    // 鼠标移动
-    overlay.addEventListener('mousemove', (e) => {
-        if (!isRemoteControlMode || !currentMonitorClientId) return;
-        
-        const coords = getScreenCoordinates(e.clientX, e.clientY);
-        socket.emit('remote-mouse-move', {
-            targetClientId: currentMonitorClientId,
-            x: coords.x,
-            y: coords.y
-        });
-    });
-    
-    // 鼠标点击
-    overlay.addEventListener('click', (e) => {
-        if (!isRemoteControlMode || !currentMonitorClientId) return;
-        
-        const coords = getScreenCoordinates(e.clientX, e.clientY);
-        
-        // 先移动鼠标到点击位置
-        socket.emit('remote-mouse-move', {
-            targetClientId: currentMonitorClientId,
-            x: coords.x,
-            y: coords.y
-        });
-        
-        // 然后发送点击指令
-        setTimeout(() => {
-            socket.emit('remote-mouse-click', {
-                targetClientId: currentMonitorClientId,
-                button: 'left',
-                double: false
-            });
-        }, 50);
-        
-        addLog('info', `远程点击: (${coords.x}, ${coords.y})`);
-    });
-    
-    // 鼠标右键
-    overlay.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        if (!isRemoteControlMode || !currentMonitorClientId) return;
-        
-        const coords = getScreenCoordinates(e.clientX, e.clientY);
-        
-        socket.emit('remote-mouse-move', {
-            targetClientId: currentMonitorClientId,
-            x: coords.x,
-            y: coords.y
-        });
-        
-        setTimeout(() => {
-            socket.emit('remote-mouse-click', {
-                targetClientId: currentMonitorClientId,
-                button: 'right',
-                double: false
-            });
-        }, 50);
-        
-        addLog('info', `远程右键: (${coords.x}, ${coords.y})`);
-    });
-    
-    // 鼠标滚轮
-    overlay.addEventListener('wheel', (e) => {
-        e.preventDefault();
-        if (!isRemoteControlMode || !currentMonitorClientId) return;
-        
-        const scrollX = e.deltaX > 0 ? 3 : (e.deltaX < 0 ? -3 : 0);
-        const scrollY = e.deltaY > 0 ? -3 : (e.deltaY < 0 ? 3 : 0);
-        
-        socket.emit('remote-mouse-scroll', {
-            targetClientId: currentMonitorClientId,
-            x: scrollX,
-            y: scrollY
-        });
-    });
-}
-
-// 处理远程键盘输入
-function handleRemoteKeyboard(event) {
-    if (event.key === 'Enter') {
-        sendRemoteText();
-    }
-}
-
-// 发送远程文本
-function sendRemoteText() {
-    const input = document.getElementById('remoteKeyboardInput');
-    const text = input.value;
-    
-    if (!text || !currentMonitorClientId) return;
-    
-    socket.emit('remote-key-type', {
-        targetClientId: currentMonitorClientId,
-        text: text
-    });
-    
-    addLog('info', `发送文本: ${text}`);
-    input.value = '';
-}
-
-// 监听客户端屏幕尺寸信息
-socket.on('client-screen-size', (data) => {
-    // 只更新当前监控客户端的屏幕尺寸
-    if (data.clientId === currentMonitorClientId) {
-        clientScreenSize = { width: data.width, height: data.height };
-        console.log(`📐 客户端屏幕尺寸: ${data.width}x${data.height}`);
-    }
-});
-
-// 初始化远程控制事件
-setupRemoteControlEvents();
-
-// 快捷键切换控制模式
-document.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && e.altKey && e.key === 'c') {
-        e.preventDefault();
-        const controlRadio = document.querySelector('input[name="controlMode"][value="control"]');
-        const viewRadio = document.querySelector('input[name="controlMode"][value="view"]');
-        
-        if (isRemoteControlMode) {
-            viewRadio.checked = true;
-            setControlMode('view');
-        } else {
-            controlRadio.checked = true;
-            setControlMode('control');
-        }
-    }
-});
     </script>
 </body>
 </html>

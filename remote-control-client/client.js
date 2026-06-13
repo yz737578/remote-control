@@ -1,10 +1,27 @@
 const { io } = require('socket.io-client');
 const si = require('systeminformation');
-const { exec } = require('child_process');
+const { exec, execSync } = require('child_process');
 const os = require('os');
 const wol = require('wake_on_lan');
 const screenshot = require('screenshot-desktop');
-const robot = require('robotjs');
+
+// FFI for direct Windows API calls (much faster than PowerShell)
+let ffi, ref, user32;
+try {
+  ffi = require('ffi-napi');
+  ref = require('ref-napi');
+  
+  // Define Windows API functions
+  user32 = ffi.Library('user32', {
+    'SetCursorPos': ['bool', ['int', 'int']],
+    'mouse_event': ['void', ['uint', 'uint', 'uint', 'uint', 'int']],
+    'GetSystemMetrics': ['int', ['int']]
+  });
+  console.log('✅ FFI加载成功，使用直接API调用');
+} catch (e) {
+  console.log('⚠️ FFI加载失败，将使用PowerShell备用方案:', e.message);
+  user32 = null;
+}
 
 // 服务器配置
 // const SERVER_URL = 'http://3.52.2.70:3000';
@@ -269,13 +286,17 @@ socket.on('connect', async () => {
     socket.emit('register', clientInfo);
     console.log(`📝 客户端信息已注册到服务器`);
     
-    // 发送屏幕尺寸信息
-    const screenSize = robot.getScreenSize();
-    socket.emit('client-screen-size', {
-      width: screenSize.width,
-      height: screenSize.height
-    });
-    console.log(`📐 屏幕尺寸信息已发送: ${screenSize.width}x${screenSize.height}`);
+    // 发送屏幕尺寸信息（使用PowerShell获取）
+    try {
+      const screenSizeOutput = execSync(`powershell -Command "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width.ToString() + ',' + [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height.ToString()"`).toString().trim();
+      const [width, height] = screenSizeOutput.split(',').map(Number);
+      socket.emit('client-screen-size', { width, height });
+      console.log(`📐 屏幕尺寸信息已发送: ${width}x${height}`);
+    } catch (error) {
+      // 如果获取失败，使用默认值
+      socket.emit('client-screen-size', { width: 1920, height: 1080 });
+      console.log(`📐 屏幕尺寸信息已发送: 1920x1080 (默认)`);
+    }
   } catch (error) {
     console.error('❌ 注册客户端信息失败:', error);
   }
@@ -443,71 +464,216 @@ socket.on('screen-share-control', (data) => {
 
 // ==================== 远程控制功能 ====================
 
-// 监听远程鼠标移动指令
-socket.on('remote-mouse-move', (data) => {
+// 鼠标移动 - 使用FFI直接调用Windows API（快速）
+function moveMouse(x, y) {
+  if (user32) {
+    // 使用FFI直接调用Windows API
+    try {
+      user32.SetCursorPos(x, y);
+      console.log(`🖱️ 鼠标移动到: (${x}, ${y})`);
+    } catch (error) {
+      console.error(`❌ 鼠标移动失败:`, error.message);
+    }
+  } else {
+    // PowerShell备用方案
+    moveMousePowerShell(x, y);
+  }
+}
+
+// PowerShell备用方案 - 鼠标移动
+function moveMousePowerShell(x, y) {
+  const fs = require('fs');
+  const path = require('path');
+  const tmpdir = require('os').tmpdir();
+  
+  const psScript = `
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class User32 {
+    [DllImport("user32.dll")]
+    public static extern bool SetCursorPos(int X, int Y);
+}
+"@
+[User32]::SetCursorPos(${x}, ${y})
+`;
+  
   try {
-    const { x, y } = data;
-    robot.moveMouse(x, y);
+    const tempPath = path.join(tmpdir, `mouse_${Date.now()}.ps1`);
+    fs.writeFileSync(tempPath, psScript);
+    execSync(`powershell.exe -ExecutionPolicy Bypass -WindowStyle Hidden -File "${tempPath}"`, { stdio: 'ignore' });
+    setTimeout(() => { try { fs.unlinkSync(tempPath); } catch(e) {} }, 1000);
     console.log(`🖱️ 鼠标移动到: (${x}, ${y})`);
   } catch (error) {
     console.error(`❌ 鼠标移动失败:`, error.message);
   }
-});
+}
 
-// 监听远程鼠标点击指令
-socket.on('remote-mouse-click', (data) => {
+// 鼠标点击 - 使用FFI直接调用Windows API（快速）
+function mouseClick(button = 'left', doubleClick = false) {
+  if (user32) {
+    // 使用FFI直接调用Windows API
+    try {
+      const buttonCode = button === 'right' ? 0x02 : 0x01; // 0x01=左键, 0x02=右键
+      const clickCount = doubleClick ? 2 : 1;
+      
+      for (let i = 0; i < clickCount; i++) {
+        user32.mouse_event(0x0002, 0, 0, buttonCode, 0); // MOUSEEVENTF_LEFTDOWN
+        setTimeout(() => {}, 50); // 简短延迟
+        user32.mouse_event(0x0004, 0, 0, buttonCode, 0); // MOUSEEVENTF_LEFTUP
+        if (i < clickCount - 1) {
+          setTimeout(() => {}, 200); // 双击间隔
+        }
+      }
+      console.log(`🖱️ 鼠标点击: ${button}${doubleClick ? ' (双击)' : ''}`);
+    } catch (error) {
+      console.error(`❌ 鼠标点击失败:`, error.message);
+    }
+  } else {
+    // PowerShell备用方案
+    mouseClickPowerShell(button, doubleClick);
+  }
+}
+
+// PowerShell备用方案 - 鼠标点击
+function mouseClickPowerShell(button = 'left', doubleClick = false) {
+  const fs = require('fs');
+  const path = require('path');
+  const tmpdir = require('os').tmpdir();
+  const buttonCode = button === 'right' ? 0x02 : 0x01;
+  const clickCount = doubleClick ? 2 : 1;
+  
+  const psScript = `
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class User32 {
+    [DllImport("user32.dll")]
+    public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint cButtons, IntPtr dwExtraInfo);
+}
+"@
+for($i=1; $i -le ${clickCount}; $i++) {
+    [User32]::mouse_event(0x0002, 0, 0, ${buttonCode}, [IntPtr]::Zero)
+    Start-Sleep -Milliseconds 50
+    [User32]::mouse_event(0x0004, 0, 0, ${buttonCode}, [IntPtr]::Zero)
+    if($i -lt ${clickCount}) { Start-Sleep -Milliseconds 200 }
+}
+`;
+  
   try {
-    const { button, double } = data;
-    robot.mouseClick(button || 'left', double || false);
-    console.log(`🖱️ 鼠标点击: ${button || 'left'}${double ? ' (双击)' : ''}`);
+    const tempPath = path.join(tmpdir, `mouse_click_${Date.now()}.ps1`);
+    fs.writeFileSync(tempPath, psScript);
+    execSync(`powershell.exe -ExecutionPolicy Bypass -WindowStyle Hidden -File "${tempPath}"`, { stdio: 'ignore' });
+    setTimeout(() => { try { fs.unlinkSync(tempPath); } catch(e) {} }, 1000);
+    console.log(`🖱️ 鼠标点击: ${button}${doubleClick ? ' (双击)' : ''}`);
   } catch (error) {
     console.error(`❌ 鼠标点击失败:`, error.message);
   }
-});
+}
 
-// 监听远程鼠标滚轮指令
-socket.on('remote-mouse-scroll', (data) => {
+// 鼠标滚轮 - 使用FFI直接调用Windows API（快速）
+function mouseScroll(x, y) {
+  if (user32) {
+    // 使用FFI直接调用Windows API
+    try {
+      user32.mouse_event(0x0800, 0, y * 120, 0, 0); // MOUSEEVENTF_WHEEL
+      console.log(`🖱️ 鼠标滚轮: (${x}, ${y})`);
+    } catch (error) {
+      console.error(`❌ 鼠标滚轮失败:`, error.message);
+    }
+  } else {
+    // PowerShell备用方案
+    mouseScrollPowerShell(x, y);
+  }
+}
+
+// PowerShell备用方案 - 鼠标滚轮
+function mouseScrollPowerShell(x, y) {
+  const fs = require('fs');
+  const path = require('path');
+  const tmpdir = require('os').tmpdir();
+  
+  const psScript = `
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class User32 {
+    [DllImport("user32.dll")]
+    public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint cButtons, IntPtr dwExtraInfo);
+}
+"@
+[User32]::mouse_event(0x0800, 0, ${y * 120}, 0, [IntPtr]::Zero)
+`;
+  
   try {
-    const { x, y } = data;
-    robot.scrollMouse(x || 0, y || 0);
-    console.log(`🖱️ 鼠标滚轮: (${x || 0}, ${y || 0})`);
+    const tempPath = path.join(tmpdir, `mouse_scroll_${Date.now()}.ps1`);
+    fs.writeFileSync(tempPath, psScript);
+    execSync(`powershell.exe -ExecutionPolicy Bypass -WindowStyle Hidden -File "${tempPath}"`, { stdio: 'ignore' });
+    setTimeout(() => { try { fs.unlinkSync(tempPath); } catch(e) {} }, 1000);
+    console.log(`🖱️ 鼠标滚轮: (${x}, ${y})`);
   } catch (error) {
     console.error(`❌ 鼠标滚轮失败:`, error.message);
   }
-});
+}
 
-// 监听远程键盘按键指令
-socket.on('remote-key-press', (data) => {
+// 使用PowerShell调用Windows API实现键盘输入
+function typeText(text) {
+  const fs = require('fs');
+  const path = require('path');
+  const tmpdir = require('os').tmpdir();
+  
+  // 转义特殊字符
+  const escapedText = text.replace(/"/g, '`"').replace(/'/g, "`'").replace(/\n/g, '{ENTER}').replace(/\t/g, '{TAB}');
+  
+  // 创建PowerShell脚本文件
+  const psScript = `
+Add-Type -AssemblyName System.Windows.Forms
+[System.Windows.Forms.SendKeys]::SendWait("${escapedText}")
+`;
+  
   try {
-    const { key, modifiers } = data;
-    if (modifiers && modifiers.length > 0) {
-      // 按住修饰键
-      modifiers.forEach(modifier => {
-        robot.keyToggle(modifier, 'down');
-      });
-      // 按下目标键
-      robot.keyTap(key);
-      // 释放修饰键
-      modifiers.forEach(modifier => {
-        robot.keyToggle(modifier, 'up');
-      });
-      console.log(`⌨️ 按键组合: ${modifiers.join('+')} + ${key}`);
-    } else {
-      robot.keyTap(key);
-      console.log(`⌨️ 按键: ${key}`);
-    }
-  } catch (error) {
-    console.error(`❌ 键盘按键失败:`, error.message);
-  }
-});
-
-// 监听远程键盘输入指令
-socket.on('remote-key-type', (data) => {
-  try {
-    const { text } = data;
-    robot.typeString(text);
+    // 写入临时PowerShell文件
+    const tempPath = path.join(tmpdir, `keyboard_${Date.now()}.ps1`);
+    fs.writeFileSync(tempPath, psScript);
+    
+    // 执行PowerShell脚本
+    execSync(`powershell.exe -ExecutionPolicy Bypass -WindowStyle Hidden -File "${tempPath}"`, { stdio: 'ignore' });
+    
+    // 删除临时文件
+    setTimeout(() => {
+      try { fs.unlinkSync(tempPath); } catch(e) {}
+    }, 1000);
+    
     console.log(`⌨️ 输入文本: ${text}`);
   } catch (error) {
     console.error(`❌ 键盘输入失败:`, error.message);
   }
+}
+
+// 监听远程鼠标移动指令
+socket.on('remote-mouse-move', (data) => {
+  console.log(`📥 收到远程鼠标移动指令:`, data);
+  const { x, y } = data;
+  moveMouse(x, y);
+});
+
+// 监听远程鼠标点击指令
+socket.on('remote-mouse-click', (data) => {
+  console.log(`📥 收到远程鼠标点击指令:`, data);
+  const { button, double } = data;
+  mouseClick(button || 'left', double || false);
+});
+
+// 监听远程鼠标滚轮指令
+socket.on('remote-mouse-scroll', (data) => {
+  console.log(`📥 收到远程鼠标滚轮指令:`, data);
+  const { x, y } = data;
+  mouseScroll(x || 0, y || 0);
+});
+
+// 监听远程键盘输入指令
+socket.on('remote-key-type', (data) => {
+  console.log(`📥 收到远程键盘输入指令:`, data);
+  const { text } = data;
+  typeText(text);
 });

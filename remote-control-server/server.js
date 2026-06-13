@@ -395,42 +395,55 @@ socket.on('screen-frame', (data) => {
   
   // 监听远程鼠标移动指令
   socket.on('remote-mouse-move', (data) => {
+    console.log(`📥 收到远程鼠标移动指令 (管理员: ${socket.isAdmin}):`, data);
     if (socket.isAdmin) {
       const { targetClientId, x, y } = data;
       io.to(targetClientId).emit('remote-mouse-move', { x, y });
       console.log(`🖱️ 远程鼠标移动指令已发送到客户端 ${targetClientId}: (${x}, ${y})`);
+    } else {
+      console.log(`❌ 非管理员尝试发送远程控制指令`);
     }
   });
 
   // 监听远程鼠标点击指令
   socket.on('remote-mouse-click', (data) => {
+    console.log(`📥 收到远程鼠标点击指令 (管理员: ${socket.isAdmin}):`, data);
     if (socket.isAdmin) {
       const { targetClientId, button, double } = data;
       io.to(targetClientId).emit('remote-mouse-click', { button, double });
       console.log(`🖱️ 远程鼠标点击指令已发送到客户端 ${targetClientId}: ${button || 'left'}${double ? ' (双击)' : ''}`);
+    } else {
+      console.log(`❌ 非管理员尝试发送远程控制指令`);
     }
   });
 
   // 监听远程鼠标滚轮指令
   socket.on('remote-mouse-scroll', (data) => {
+    console.log(`📥 收到远程鼠标滚轮指令 (管理员: ${socket.isAdmin}):`, data);
     if (socket.isAdmin) {
       const { targetClientId, x, y } = data;
       io.to(targetClientId).emit('remote-mouse-scroll', { x, y });
       console.log(`🖱️ 远程鼠标滚轮指令已发送到客户端 ${targetClientId}: (${x || 0}, ${y || 0})`);
+    } else {
+      console.log(`❌ 非管理员尝试发送远程控制指令`);
     }
   });
 
   // 监听远程键盘按键指令
   socket.on('remote-key-press', (data) => {
+    console.log(`📥 收到远程键盘按键指令 (管理员: ${socket.isAdmin}):`, data);
     if (socket.isAdmin) {
       const { targetClientId, key, modifiers } = data;
       io.to(targetClientId).emit('remote-key-press', { key, modifiers });
       console.log(`⌨️ 远程键盘按键指令已发送到客户端 ${targetClientId}: ${modifiers ? modifiers.join('+') + '+' : ''}${key}`);
+    } else {
+      console.log(`❌ 非管理员尝试发送远程控制指令`);
     }
   });
 
   // 监听远程键盘输入指令
   socket.on('remote-key-type', (data) => {
+    console.log(`📥 收到远程键盘输入指令 (管理员: ${socket.isAdmin}):`, data);
     if (socket.isAdmin) {
       const { targetClientId, text } = data;
       io.to(targetClientId).emit('remote-key-type', { text });
