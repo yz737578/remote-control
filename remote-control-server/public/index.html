@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>远程控制中心</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            margin-bottom: 30px;
+            text-align: center;
+            position: relative;
+        }
+
+        .user-info {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .user-name {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .user-role {
+            background: #667eea;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+
+        .logout-btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background 0.3s ease;
+        }
+
+        .logout-btn:hover {
+            background: #c82333;
+        }
+
+        .header h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5rem;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1rem;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .card h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5a6fd8;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(40, 167, 69, 0.4);
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(220, 53, 69, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(108, 117, 125, 0.4);
+        }
+
+        .ip-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            padding: 10px;
+        }
+
+        .ip-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            margin-bottom: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            transition: background 0.3s ease;
+        }
+
+        .ip-item:hover {
+            background: #e9ecef;
+        }
+
+        .ip-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .ip-address {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .ip-status {
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        .status-online {
+            background: #28a745;
+        }
+
+        .status-offline {
+            background: #dc3545;
+        }
+
+        .log-section {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .log-section h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .log-area {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            border-radius: 8px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.9rem;
+        }
+
+        .log-entry {
+            margin-bottom: 8px;
+            padding: 5px 0;
+            border-bottom: 1px solid #333;
+        }
+
+        .log-time {
+            color: #6a9955;
+            margin-right: 15px;
+        }
+
+        .log-success {
+            color: #6a9955;
+        }
+
+        .log-error {
+            color: #f44747;
+        }
+
+        .log-info {
+            color: #569cd6;
+        }
+
+        .btn-warning {
+            background: #ffc107;
+            color: #333;
+        }
+
+        .btn-warning:hover {
+            background: #e0a800;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 193, 7, 0.4);
+        }
+
+        .screen-monitor-card {
+            grid-column: span 2;
+        }
+
+        .screen-display {
+            width: 100%;
+            max-height: 500px;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .screen-display img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .screen-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .screen-status {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .streaming-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background: #28a745;
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+            margin-right: 8px;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .btn {
+                display: block;
+                width: 100%;
+                margin-right: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="user-info">
+                <span class="user-name" id="userName">用户</span>
+                <span class="user-role" id="userRole">管理员</span>
+                <button class="logout-btn" onclick="logout()">退出登录</button>
+            </div>
+            <h1>🚀 远程控制中心</h1>
+            <p>轻松管理和控制远程计算机上的应用程序</p>
+        </div>
+
+        <div class="main-content">
+            <!-- 客户端列表卡片 -->
+            <div class="card">
+                <h2>在线客户端列表</h2>
+                <div class="form-group">
+                    <label>已注册的客户端:</label>
+                    <div class="ip-list" id="clientList"></div>
+                </div>
+            </div>
+
+            <!-- 指令发送卡片 -->
+            <div class="card">
+                <h2>指令发送</h2>
+                
+                <div class="form-group">
+                    <label for="commandType">指令类型:</label>
+                    <select id="commandType" onchange="showAppPath()">
+                        <option value="open-app">打开应用程序</option>
+                        <option value="open-url">打开网页地址</option>
+                        <option value="shutdown">关机</option>
+                        <option value="restart">重启</option>
+                    </select>
+                </div>
+                
+                <div class="form-group" id="appPathGroup" style="display: none;">
+                    <label id="appPathLabel" for="appPath">应用程序路径:</label>
+                    <select id="commonApps" onchange="selectCommonApp()" style="margin-bottom: 10px;">
+                        <option value="">选择常见应用程序或网页</option>
+                        <option value="C:\Program Files\Google\Chrome\chrome.exe">Google Chrome</option>
+                        <option value="C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe">Microsoft Edge</option>
+                        <option value="C:\Program Files\Mozilla Firefox\firefox.exe">Mozilla Firefox</option>
+                        <option value="C:\Program Files\Notepad++\notepad++.exe">Notepad++</option>
+                        <option value="C:\Windows\System32\cmd.exe">命令提示符</option>
+                        <option value="C:\Windows\System32\mspaint.exe">画图</option>
+                        <option value="C:\Windows\System32\calc.exe">计算器</option>
+                        <option value="https://www.google.com">Google 搜索</option>
+                        <option value="https://www.baidu.com">百度搜索</option>
+                        <option value="https://www.github.com">GitHub</option>
+                        <option value="https://cn.bing.com">必应搜索</option>
+                    </select>
+                    <input type="text" id="appPath" placeholder="例如: C:\Program Files\Google\Chrome\chrome.exe 或 https://www.google.com" />
+                    <small style="color: #666; display: block; margin-top: 5px;" id="appPathHint">提示: 选择常见应用程序可以快速填充路径</small>
+                </div>
+                
+                <div class="form-group" style="margin-top: 20px;">
+                    <label for="selectedTarget">选择目标客户端 (单个发送):</label>
+                    <select id="selectedTarget"></select>
+                </div>
+                
+                <button class="btn btn-success" onclick="sendCommand()">发送单个指令</button>
+                <button class="btn btn-success" onclick="sendBatchCommand()">批量发送指令</button>
+            </div>
+
+            <!-- 屏幕监控卡片 -->
+            <div class="card screen-monitor-card">
+                <h2>🎥 屏幕监控 & 远程控制</h2>
+                
+                <div class="form-group">
+                    <label for="screenClientSelect">选择监控目标:</label>
+                    <select id="screenClientSelect">
+                        <option value="">-- 选择客户端 --</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>控制模式:</label>
+                    <div style="display: flex; gap: 10px; margin-top: 8px;">
+                        <label style="display: flex; align-items: center; cursor: pointer;">
+                            <input type="radio" name="controlMode" value="view" checked onchange="setControlMode('view')" style="width: auto; margin-right: 5px;">
+                            <span>仅查看</span>
+                        </label>
+                        <label style="display: flex; align-items: center; cursor: pointer;">
+                            <input type="radio" name="controlMode" value="control" onchange="setControlMode('control')" style="width: auto; margin-right: 5px;">
+                            <span>远程控制</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="screen-display" id="screenDisplay" style="position: relative;">
+                    <img id="screenImage" src="" alt="屏幕显示区域" style="display: none;" />
+                    <div style="display: flex; justify-content: center; align-items: center; height: 300px; color: #666;" id="screenPlaceholder">
+                        <span>等待选择监控目标...</span>
+                    </div>
+                    <!-- 远程控制覆盖层 -->
+                    <div id="remoteControlOverlay" style="display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; cursor: crosshair; z-index: 10;"></div>
+                </div>
+
+                <div class="screen-controls">
+                    <button class="btn btn-success" onclick="startScreenMonitor()">▶️ 开始监控</button>
+                    <button class="btn btn-danger" onclick="stopScreenMonitor()">⏹️ 停止监控</button>
+                </div>
+
+                <!-- 键盘输入区域 -->
+                <div class="form-group" id="keyboardInputGroup" style="display: none; margin-top: 15px;">
+                    <label for="remoteKeyboardInput">远程键盘输入:</label>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="remoteKeyboardInput" placeholder="输入文本后按回车发送到远程电脑" style="flex: 1;" onkeypress="handleRemoteKeyboard(event)">
+                        <button class="btn btn-primary" onclick="sendRemoteText()">发送</button>
+                    </div>
+                    <small style="color: #666; display: block; margin-top: 5px;">
+                        提示: 也可以直接在屏幕区域点击，或使用快捷键 Ctrl+Alt+C 切换控制模式
+                    </small>
+                </div>
+
+                <div class="screen-status" id="screenStatus">
+                    <span>状态: 未监控</span>
+                </div>
+            </div>
+            <div class="card">
+                <h2>🔌 Wake-on-LAN (网络唤醒)</h2>
+                <p style="color: #666; margin-bottom: 15px;">
+                    通过发送魔术包唤醒局域网内的电脑。确保目标电脑的网卡和BIOS支持Wake-on-LAN功能。
+                </p>
+                
+                <div class="form-group">
+                    <label for="wolClientSelect">选择目标客户端:</label>
+                    <select id="wolClientSelect">
+                        <option value="">-- 选择客户端 --</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="wolMacAddress">MAC地址:</label>
+                    <input type="text" id="wolMacAddress" placeholder="例如: 00:11:22:33:44:55" />
+                    <small style="color: #666; display: block; margin-top: 5px;">
+                        可以手动输入MAC地址，或从已连接的客户端中选择
+                    </small>
+                </div>
+
+                <div class="form-group">
+                    <label for="wolBroadcast">广播地址 (可选):</label>
+                    <input type="text" id="wolBroadcast" placeholder="255.255.255.255" value="255.255.255.255" />
+                    <small style="color: #666; display: block; margin-top: 5px;">
+                        默认使用255.255.255.255广播到整个局域网
+                    </small>
+                </div>
+
+                <button class="btn btn-primary" onclick="sendWol()">🔔 发送唤醒信号</button>
+                <button class="btn btn-secondary" onclick="sendWolBatch()">📡 批量唤醒所有客户端</button>
+            </div>
+        </div>
+
+        <!-- 日志区域 -->
+        <div class="log-section">
+            <h2>操作日志</h2>
+            <div class="log-area" id="logArea"></div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        // 存储已注册的客户端
+        let registeredClients = [];
+        let socket = null;
+        let token = localStorage.getItem('token');
+        let user = JSON.parse(localStorage.getItem('user') || 'null');
+
+        // 初始化
+        window.onload = function() {
+            // 检查是否已登录
+            if (!token || !user) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            // 显示用户信息
+            document.getElementById('userName').textContent = user.username;
+            document.getElementById('userRole').textContent = user.role === 'admin' ? '管理员' : '用户';
+
+            // 连接到服务器（带认证）
+            socket = io({
+                auth: {
+                    token: token
+                }
+            });
+
+            // 监听连接错误
+            socket.on('connect_error', (error) => {
+                console.error('连接错误:', error);
+                addLog('error', '认证失败，请重新登录');
+                setTimeout(() => {
+                    window.location.href = '/login.html';
+                }, 2000);
+            });
+
+            // 监听连接成功
+            socket.on('connect', () => {
+                addLog('info', '已连接到远程控制服务器');
+                // 显示初始状态下的应用程序路径输入框
+                showAppPath();
+                // 请求客户端列表
+                socket.emit('get-client-list', (clients) => {
+                    registeredClients = clients;
+                    renderClientList();
+                    updateTargetSelect();
+                    updateWolClientSelect();
+                    updateScreenClientSelect();  // 添加这一行
+                });
+            });
+
+            // 监听指令执行结果
+            socket.on('command-result', (result) => {
+                if (result.success) {
+                    addLog('success', result.message);
+                } else {
+                    addLog('error', result.message);
+                }
+            });
+
+            // 监听批量指令执行结果
+            socket.on('batch-command-result', (data) => {
+                data.results.forEach(result => {
+                    if (result.success) {
+                        addLog('success', result.message);
+                    } else {
+                        addLog('error', result.message);
+                    }
+                });
+                addLog('info', '批量指令发送完成');
+            });
+
+            // 监听客户端列表更新
+            socket.on('client-list-updated', (clients) => {
+                registeredClients = clients;
+                renderClientList();
+                updateTargetSelect();
+                updateWolClientSelect();
+                updateScreenClientSelect();  // 添加这一行
+            });
+
+            // 监听屏幕帧数据
+            socket.on('screen-frame', (data) => {
+                if (isMonitoring && (!currentMonitorClientId || data.clientId === currentMonitorClientId)) {
+                    const img = document.getElementById('screenImage');
+                    img.src = `data:image/png;base64,${data.image}`;
+                }
+            });
+
+            // 监听WoL结果
+            socket.on('wol-result', (result) => {
+                if (result.success) {
+                    addLog('success', result.message);
+                } else {
+                    addLog('error', result.message);
+                }
+            });
+
+            // 监听批量WoL结果
+            socket.on('wol-batch-result', (data) => {
+                data.results.forEach(result => {
+                    if (result.success) {
+                        addLog('success', `${result.macAddress}: ${result.message}`);
+                    } else {
+                        addLog('error', `${result.macAddress}: ${result.message}`);
+                    }
+                });
+                addLog('info', '批量唤醒信号发送完成');
+            });
+
+            // 退出登录
+            window.logout = function() {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                socket.disconnect();
+                window.location.href = '/login.html';
+            };
+        };
+
+        // 渲染客户端列表
+        function renderClientList() {
+            const clientListDiv = document.getElementById('clientList');
+            clientListDiv.innerHTML = '';
+
+            registeredClients.forEach(client => {
+                const clientItem = document.createElement('div');
+                clientItem.className = 'ip-item';
+                clientItem.innerHTML = `
+                    <div class="ip-info">
+                        <span class="ip-address">${client.hostname}</span>
+                        <span class="ip-status">
+                            <span class="status-indicator status-online"></span>
+                            在线 - IP: ${client.ipAddresses.join(', ')}
+                        </span>
+                        <small style="color: #666; margin-top: 5px; display: block;">
+                            ${client.osType} ${client.osVersion} - ${client.cpuCount} CPU
+                        </small>
+                        <small style="color: #888; margin-top: 2px; display: block;">
+                            MAC: ${client.macAddress}
+                        </small>
+                    </div>
+                `;
+                clientListDiv.appendChild(clientItem);
+            });
+        }
+
+        // 更新目标客户端选择框
+        function updateTargetSelect() {
+            const select = document.getElementById('selectedTarget');
+            select.innerHTML = '';
+
+            registeredClients.forEach(client => {
+                client.ipAddresses.forEach(ip => {
+                    const option = document.createElement('option');
+                    option.value = ip;
+                    option.textContent = `${client.hostname} (${ip})`;
+                    select.appendChild(option);
+                });
+            });
+        }
+
+        // 显示/隐藏应用程序路径或网页地址输入框
+        function showAppPath() {
+            const commandType = document.getElementById('commandType').value;
+            const appPathGroup = document.getElementById('appPathGroup');
+            const appPathLabel = document.getElementById('appPathLabel');
+            const appPathInput = document.getElementById('appPath');
+            const appPathHint = document.getElementById('appPathHint');
+            
+            if (commandType === 'open-app' || commandType === 'open-url') {
+                appPathGroup.style.display = 'block';
+                
+                if (commandType === 'open-app') {
+                    appPathLabel.textContent = '应用程序路径:';
+                    appPathInput.placeholder = '例如: C:\Program Files\Google\Chrome\chrome.exe';
+                    appPathHint.textContent = '提示: 选择常见应用程序可以快速填充路径';
+                } else if (commandType === 'open-url') {
+                    appPathLabel.textContent = '网页地址:';
+                    appPathInput.placeholder = '例如: https://www.google.com 或 https://www.baidu.com';
+                    appPathHint.textContent = '提示: 选择常见网页可以快速填充地址';
+                }
+            } else {
+                appPathGroup.style.display = 'none';
+            }
+        }
+
+        // 选择常见应用程序
+        function selectCommonApp() {
+            const commonAppsSelect = document.getElementById('commonApps');
+            const appPathInput = document.getElementById('appPath');
+            const selectedValue = commonAppsSelect.value;
+            
+            if (selectedValue) {
+                appPathInput.value = selectedValue;
+                addLog('info', '已填充应用程序路径: ' + selectedValue);
+            }
+        }
+
+        // 发送单个指令
+        function sendCommand() {
+            const targetIp = document.getElementById('selectedTarget').value;
+            const commandType = document.getElementById('commandType').value;
+            const appPath = document.getElementById('appPath').value.trim();
+
+            if (!targetIp) {
+                addLog('error', '请选择目标 IP 地址');
+                return;
+            }
+
+            if ((commandType === 'open-app' || commandType === 'open-url') && !appPath) {
+                const message = commandType === 'open-app' ? '请输入应用程序路径' : '请输入网页地址';
+                addLog('error', message);
+                return;
+            }
+
+            addLog('info', `正在发送指令到 ${targetIp}...`);
+
+            socket.emit('execute-command', {
+                targetIp,
+                command: commandType,
+                appPath: (commandType === 'open-app' || commandType === 'open-url') ? appPath : undefined
+            });
+        }
+
+        // 发送批量指令
+        function sendBatchCommand() {
+            const commandType = document.getElementById('commandType').value;
+            const appPath = document.getElementById('appPath').value.trim();
+
+            if (ipAddresses.length === 0) {
+                addLog('error', '请先添加 IP 地址到列表');
+                return;
+            }
+
+            if (commandType === 'open-app' && !appPath) {
+                addLog('error', '请输入应用程序路径');
+                return;
+            }
+
+            addLog('info', `正在向 ${ipAddresses.length} 个客户端发送批量指令...`);
+
+            socket.emit('execute-batch-command', {
+                targetIps: ipAddresses,
+                command: commandType,
+                appPath: commandType === 'open-app' ? appPath : undefined
+            });
+        }
+
+        // 添加日志
+        function addLog(type, message) {
+            const logArea = document.getElementById('logArea');
+            const time = new Date().toLocaleString('zh-CN');
+            const logEntry = document.createElement('div');
+            logEntry.className = 'log-entry';
+            logEntry.innerHTML = `
+                <span class="log-time">${time}</span>
+                <span class="log-${type}">${message}</span>
+            `;
+            logArea.appendChild(logEntry);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+
+        // Wake-on-LAN: 更新客户端选择框
+        function updateWolClientSelect() {
+            const select = document.getElementById('wolClientSelect');
+            select.innerHTML = '<option value="">-- 选择客户端 --</option>';
+
+            registeredClients.forEach(client => {
+                const option = document.createElement('option');
+                option.value = client.macAddress;
+                option.textContent = `${client.hostname} (${client.macAddress})`;
+                select.appendChild(option);
+            });
+        }
+
+        // Wake-on-LAN: 监听客户端选择变化
+        document.getElementById('wolClientSelect').addEventListener('change', function() {
+            const macAddress = this.value;
+            if (macAddress) {
+                document.getElementById('wolMacAddress').value = macAddress;
+                addLog('info', `已选择客户端 MAC地址: ${macAddress}`);
+            }
+        });
+
+        // Wake-on-LAN: 发送单个唤醒信号
+        function sendWol() {
+            const macAddress = document.getElementById('wolMacAddress').value.trim();
+            const broadcastAddress = document.getElementById('wolBroadcast').value.trim();
+
+            if (!macAddress) {
+                addLog('error', '请输入MAC地址');
+                return;
+            }
+
+            // 验证MAC地址格式
+            const macRegex = /^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/;
+            if (!macRegex.test(macAddress)) {
+                addLog('error', 'MAC地址格式不正确，请使用正确的格式 (例如: 00:11:22:33:44:55)');
+                return;
+            }
+
+            addLog('info', `正在发送Wake-on-LAN魔术包到 ${macAddress}...`);
+
+            socket.emit('wake-on-lan', {
+                macAddress,
+                broadcastAddress: broadcastAddress || '255.255.255.255'
+            });
+        }
+
+        // Wake-on-LAN: 批量唤醒所有客户端
+        function sendWolBatch() {
+            if (registeredClients.length === 0) {
+                addLog('error', '没有可唤醒的客户端');
+                return;
+            }
+
+            const macAddresses = registeredClients.map(client => client.macAddress);
+            const broadcastAddress = document.getElementById('wolBroadcast').value.trim();
+
+            addLog('info', `正在向 ${macAddresses.length} 个客户端发送Wake-on-LAN魔术包...`);
+
+            socket.emit('wake-on-lan-batch', {
+                macAddresses,
+                broadcastAddress: broadcastAddress || '255.255.255.255'
+            });
+        }
+
+        // 发送批量指令
+function sendBatchCommand() {
+    const commandType = document.getElementById('commandType').value;
+    const appPath = document.getElementById('appPath').value.trim();
+
+    if (registeredClients.length === 0) {
+        addLog('error', '没有在线客户端可以发送指令');
+        return;
+    }
+
+    if ((commandType === 'open-app' || commandType === 'open-url') && !appPath) {
+        const message = commandType === 'open-app' ? '请输入应用程序路径' : '请输入网页地址';
+        addLog('error', message);
+        return;
+    }
+
+    // 收集所有客户端的IP地址
+    const targetIps = [];
+    registeredClients.forEach(client => {
+        client.ipAddresses.forEach(ip => {
+            if (!targetIps.includes(ip)) {
+                targetIps.push(ip);
+            }
+        });
+    });
+
+    addLog('info', `正在向 ${registeredClients.length} 个客户端发送批量指令...`);
+
+    socket.emit('execute-batch-command', {
+        targetIps,
+        command: commandType,
+        appPath: (commandType === 'open-app' || commandType === 'open-url') ? appPath : undefined
+    });
+}
+
+// ==================== 屏幕监控功能 ====================
+let currentMonitorClientId = null;
+let isMonitoring = false;
+
+// 更新屏幕监控客户端选择框
+function updateScreenClientSelect() {
+    const select = document.getElementById('screenClientSelect');
+    select.innerHTML = '<option value="">-- 选择客户端 --</option>';
+
+    registeredClients.forEach(client => {
+        const option = document.createElement('option');
+        option.value = client.socketId;
+        option.textContent = `${client.hostname} (${client.ipAddresses[0]})`;
+        select.appendChild(option);
+    });
+}
+
+// 开始屏幕监控
+function startScreenMonitor() {
+    const clientId = document.getElementById('screenClientSelect').value;
+    
+    if (!clientId) {
+        addLog('error', '请选择要监控的客户端');
+        return;
+    }
+
+    isMonitoring = true;
+    currentMonitorClientId = clientId;
+
+    // 向目标客户端发送开始屏幕共享指令
+    socket.emit('screen-share-control', {
+        targetClientId: clientId,
+        action: 'start'
+    });
+
+    addLog('info', `开始监控客户端: ${clientId}`);
+    document.getElementById('screenStatus').innerHTML = '<span class="streaming-indicator"></span>状态: 正在监控';
+    document.getElementById('screenPlaceholder').style.display = 'none';
+    document.getElementById('screenImage').style.display = 'block';
+}
+
+// 停止屏幕监控
+function stopScreenMonitor() {
+    if (!currentMonitorClientId || !isMonitoring) {
+        addLog('error', '未在进行屏幕监控');
+        return;
+    }
+
+    // 向目标客户端发送停止屏幕共享指令
+    socket.emit('screen-share-control', {
+        targetClientId: currentMonitorClientId,
+        action: 'stop'
+    });
+
+    isMonitoring = false;
+    currentMonitorClientId = null;
+
+    addLog('info', '已停止屏幕监控');
+    document.getElementById('screenStatus').textContent = '状态: 未监控';
+    document.getElementById('screenImage').style.display = 'none';
+    document.getElementById('screenImage').src = '';
+    document.getElementById('screenPlaceholder').style.display = 'flex';
+}
+
+// ==================== 远程控制功能 ====================
+let isRemoteControlMode = false;
+let clientScreenSize = { width: 1920, height: 1080 }; // 默认客户端屏幕尺寸
+
+// 设置控制模式
+function setControlMode(mode) {
+    isRemoteControlMode = mode === 'control';
+    const overlay = document.getElementById('remoteControlOverlay');
+    const keyboardGroup = document.getElementById('keyboardInputGroup');
+    
+    if (isRemoteControlMode && isMonitoring) {
+        overlay.style.display = 'block';
+        keyboardGroup.style.display = 'block';
+        addLog('info', '已切换到远程控制模式');
+    } else {
+        overlay.style.display = 'none';
+        keyboardGroup.style.display = 'none';
+        if (isRemoteControlMode && !isMonitoring) {
+            addLog('error', '请先开始监控再启用远程控制');
+            // 切换回查看模式
+            document.querySelector('input[name="controlMode"][value="view"]').checked = true;
+            isRemoteControlMode = false;
+        }
+    }
+}
+
+// 获取屏幕显示区域的坐标转换
+function getScreenCoordinates(clientX, clientY) {
+    const screenImage = document.getElementById('screenImage');
+    const rect = screenImage.getBoundingClientRect();
+    
+    // 计算相对于图片显示区域的坐标比例
+    const scaleX = clientScreenSize.width / rect.width;
+    const scaleY = clientScreenSize.height / rect.height;
+    
+    const x = Math.round((clientX - rect.left) * scaleX);
+    const y = Math.round((clientY - rect.top) * scaleY);
+    
+    return { x, y };
+}
+
+// 设置远程控制事件监听
+function setupRemoteControlEvents() {
+    const overlay = document.getElementById('remoteControlOverlay');
+    
+    // 鼠标移动
+    overlay.addEventListener('mousemove', (e) => {
+        if (!isRemoteControlMode || !currentMonitorClientId) return;
+        
+        const coords = getScreenCoordinates(e.clientX, e.clientY);
+        socket.emit('remote-mouse-move', {
+            targetClientId: currentMonitorClientId,
+            x: coords.x,
+            y: coords.y
+        });
+    });
+    
+    // 鼠标点击
+    overlay.addEventListener('click', (e) => {
+        if (!isRemoteControlMode || !currentMonitorClientId) return;
+        
+        const coords = getScreenCoordinates(e.clientX, e.clientY);
+        
+        // 先移动鼠标到点击位置
+        socket.emit('remote-mouse-move', {
+            targetClientId: currentMonitorClientId,
+            x: coords.x,
+            y: coords.y
+        });
+        
+        // 然后发送点击指令
+        setTimeout(() => {
+            socket.emit('remote-mouse-click', {
+                targetClientId: currentMonitorClientId,
+                button: 'left',
+                double: false
+            });
+        }, 50);
+        
+        addLog('info', `远程点击: (${coords.x}, ${coords.y})`);
+    });
+    
+    // 鼠标右键
+    overlay.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        if (!isRemoteControlMode || !currentMonitorClientId) return;
+        
+        const coords = getScreenCoordinates(e.clientX, e.clientY);
+        
+        socket.emit('remote-mouse-move', {
+            targetClientId: currentMonitorClientId,
+            x: coords.x,
+            y: coords.y
+        });
+        
+        setTimeout(() => {
+            socket.emit('remote-mouse-click', {
+                targetClientId: currentMonitorClientId,
+                button: 'right',
+                double: false
+            });
+        }, 50);
+        
+        addLog('info', `远程右键: (${coords.x}, ${coords.y})`);
+    });
+    
+    // 鼠标滚轮
+    overlay.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        if (!isRemoteControlMode || !currentMonitorClientId) return;
+        
+        const scrollX = e.deltaX > 0 ? 3 : (e.deltaX < 0 ? -3 : 0);
+        const scrollY = e.deltaY > 0 ? -3 : (e.deltaY < 0 ? 3 : 0);
+        
+        socket.emit('remote-mouse-scroll', {
+            targetClientId: currentMonitorClientId,
+            x: scrollX,
+            y: scrollY
+        });
+    });
+}
+
+// 处理远程键盘输入
+function handleRemoteKeyboard(event) {
+    if (event.key === 'Enter') {
+        sendRemoteText();
+    }
+}
+
+// 发送远程文本
+function sendRemoteText() {
+    const input = document.getElementById('remoteKeyboardInput');
+    const text = input.value;
+    
+    if (!text || !currentMonitorClientId) return;
+    
+    socket.emit('remote-key-type', {
+        targetClientId: currentMonitorClientId,
+        text: text
+    });
+    
+    addLog('info', `发送文本: ${text}`);
+    input.value = '';
+}
+
+// 监听客户端屏幕尺寸信息
+socket.on('client-screen-size', (data) => {
+    // 只更新当前监控客户端的屏幕尺寸
+    if (data.clientId === currentMonitorClientId) {
+        clientScreenSize = { width: data.width, height: data.height };
+        console.log(`📐 客户端屏幕尺寸: ${data.width}x${data.height}`);
+    }
+});
+
+// 初始化远程控制事件
+setupRemoteControlEvents();
+
+// 快捷键切换控制模式
+document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.altKey && e.key === 'c') {
+        e.preventDefault();
+        const controlRadio = document.querySelector('input[name="controlMode"][value="control"]');
+        const viewRadio = document.querySelector('input[name="controlMode"][value="view"]');
+        
+        if (isRemoteControlMode) {
+            viewRadio.checked = true;
+            setControlMode('view');
+        } else {
+            controlRadio.checked = true;
+            setControlMode('control');
+        }
+    }
+});
+    </script>
+</body>
+</html>
