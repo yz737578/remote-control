@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>远程控制中心</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            margin-bottom: 30px;
+            text-align: center;
+            position: relative;
+        }
+
+        .user-info {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .user-name {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .user-role {
+            background: #667eea;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+
+        .logout-btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background 0.3s ease;
+        }
+
+        .logout-btn:hover {
+            background: #c82333;
+        }
+
+        .header h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5rem;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1rem;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .card h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5a6fd8;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(40, 167, 69, 0.4);
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(220, 53, 69, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(108, 117, 125, 0.4);
+        }
+
+        .ip-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            padding: 10px;
+        }
+
+        .ip-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            margin-bottom: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            transition: background 0.3s ease;
+        }
+
+        .ip-item:hover {
+            background: #e9ecef;
+        }
+
+        .ip-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .ip-address {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .ip-status {
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        .status-online {
+            background: #28a745;
+        }
+
+        .status-offline {
+            background: #dc3545;
+        }
+
+        .log-section {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .log-section h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .log-area {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 20px;
+            border-radius: 8px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.9rem;
+        }
+
+        .log-entry {
+            margin-bottom: 8px;
+            padding: 5px 0;
+            border-bottom: 1px solid #333;
+        }
+
+        .log-time {
+            color: #6a9955;
+            margin-right: 15px;
+        }
+
+        .log-success {
+            color: #6a9955;
+        }
+
+        .log-error {
+            color: #f44747;
+        }
+
+        .log-info {
+            color: #569cd6;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .btn {
+                display: block;
+                width: 100%;
+                margin-right: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="user-info">
+                <span class="user-name" id="userName">用户</span>
+                <span class="user-role" id="userRole">管理员</span>
+                <button class="logout-btn" onclick="logout()">退出登录</button>
+            </div>
+            <h1>🚀 远程控制中心</h1>
+            <p>轻松管理和控制远程计算机上的应用程序</p>
+        </div>
+
+        <div class="main-content">
+            <!-- 客户端列表卡片 -->
+            <div class="card">
+                <h2>在线客户端列表</h2>
+                <div class="form-group">
+                    <label>已注册的客户端:</label>
+                    <div class="ip-list" id="clientList"></div>
+                </div>
+            </div>
+
+            <!-- 指令发送卡片 -->
+            <div class="card">
+                <h2>指令发送</h2>
+                
+                <div class="form-group">
+                    <label for="commandType">指令类型:</label>
+                    <select id="commandType" onchange="showAppPath()">
+                        <option value="open-app">打开应用程序</option>
+                        <option value="open-url">打开网页地址</option>
+                        <option value="shutdown">关机</option>
+                        <option value="restart">重启</option>
+                    </select>
+                </div>
+                
+                <div class="form-group" id="appPathGroup" style="display: none;">
+                    <label id="appPathLabel" for="appPath">应用程序路径:</label>
+                    <select id="commonApps" onchange="selectCommonApp()" style="margin-bottom: 10px;">
+                        <option value="">选择常见应用程序或网页</option>
+                        <option value="C:\Program Files\Google\Chrome\chrome.exe">Google Chrome</option>
+                        <option value="C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe">Microsoft Edge</option>
+                        <option value="C:\Program Files\Mozilla Firefox\firefox.exe">Mozilla Firefox</option>
+                        <option value="C:\Program Files\Notepad++\notepad++.exe">Notepad++</option>
+                        <option value="C:\Windows\System32\cmd.exe">命令提示符</option>
+                        <option value="C:\Windows\System32\mspaint.exe">画图</option>
+                        <option value="C:\Windows\System32\calc.exe">计算器</option>
+                        <option value="https://www.google.com">Google 搜索</option>
+                        <option value="https://www.baidu.com">百度搜索</option>
+                        <option value="https://www.github.com">GitHub</option>
+                        <option value="https://cn.bing.com">必应搜索</option>
+                    </select>
+                    <input type="text" id="appPath" placeholder="例如: C:\Program Files\Google\Chrome\chrome.exe 或 https://www.google.com" />
+                    <small style="color: #666; display: block; margin-top: 5px;" id="appPathHint">提示: 选择常见应用程序可以快速填充路径</small>
+                </div>
+                
+                <div class="form-group" style="margin-top: 20px;">
+                    <label for="selectedTarget">选择目标客户端 (单个发送):</label>
+                    <select id="selectedTarget"></select>
+                </div>
+                
+                <button class="btn btn-success" onclick="sendCommand()">发送单个指令</button>
+                <button class="btn btn-success" onclick="sendBatchCommand()">批量发送指令</button>
+            </div>
+
+            <!-- Wake-on-LAN 控制卡片 -->
+            <div class="card">
+                <h2>🔌 Wake-on-LAN (网络唤醒)</h2>
+                <p style="color: #666; margin-bottom: 15px;">
+                    通过发送魔术包唤醒局域网内的电脑。确保目标电脑的网卡和BIOS支持Wake-on-LAN功能。
+                </p>
+                
+                <div class="form-group">
+                    <label for="wolClientSelect">选择目标客户端:</label>
+                    <select id="wolClientSelect">
+                        <option value="">-- 选择客户端 --</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="wolMacAddress">MAC地址:</label>
+                    <input type="text" id="wolMacAddress" placeholder="例如: 00:11:22:33:44:55" />
+                    <small style="color: #666; display: block; margin-top: 5px;">
+                        可以手动输入MAC地址，或从已连接的客户端中选择
+                    </small>
+                </div>
+
+                <div class="form-group">
+                    <label for="wolBroadcast">广播地址 (可选):</label>
+                    <input type="text" id="wolBroadcast" placeholder="255.255.255.255" value="255.255.255.255" />
+                    <small style="color: #666; display: block; margin-top: 5px;">
+                        默认使用255.255.255.255广播到整个局域网
+                    </small>
+                </div>
+
+                <button class="btn btn-primary" onclick="sendWol()">🔔 发送唤醒信号</button>
+                <button class="btn btn-secondary" onclick="sendWolBatch()">📡 批量唤醒所有客户端</button>
+            </div>
+        </div>
+
+        <!-- 日志区域 -->
+        <div class="log-section">
+            <h2>操作日志</h2>
+            <div class="log-area" id="logArea"></div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        // 存储已注册的客户端
+        let registeredClients = [];
+        let socket = null;
+        let token = localStorage.getItem('token');
+        let user = JSON.parse(localStorage.getItem('user') || 'null');
+
+        // 初始化
+        window.onload = function() {
+            // 检查是否已登录
+            if (!token || !user) {
+                window.location.href = '/login.html';
+                return;
+            }
+
+            // 显示用户信息
+            document.getElementById('userName').textContent = user.username;
+            document.getElementById('userRole').textContent = user.role === 'admin' ? '管理员' : '用户';
+
+            // 连接到服务器（带认证）
+            socket = io({
+                auth: {
+                    token: token
+                }
+            });
+
+            // 监听连接错误
+            socket.on('connect_error', (error) => {
+                console.error('连接错误:', error);
+                addLog('error', '认证失败，请重新登录');
+                setTimeout(() => {
+                    window.location.href = '/login.html';
+                }, 2000);
+            });
+
+            // 监听连接成功
+            socket.on('connect', () => {
+                addLog('info', '已连接到远程控制服务器');
+                // 显示初始状态下的应用程序路径输入框
+                showAppPath();
+                // 请求客户端列表
+                socket.emit('get-client-list', (clients) => {
+                    registeredClients = clients;
+                    renderClientList();
+                    updateTargetSelect();
+                    updateWolClientSelect();
+                });
+            });
+
+            // 监听指令执行结果
+            socket.on('command-result', (result) => {
+                if (result.success) {
+                    addLog('success', result.message);
+                } else {
+                    addLog('error', result.message);
+                }
+            });
+
+            // 监听批量指令执行结果
+            socket.on('batch-command-result', (data) => {
+                data.results.forEach(result => {
+                    if (result.success) {
+                        addLog('success', result.message);
+                    } else {
+                        addLog('error', result.message);
+                    }
+                });
+                addLog('info', '批量指令发送完成');
+            });
+
+            // 监听客户端列表更新
+            socket.on('client-list-updated', (clients) => {
+                registeredClients = clients;
+                renderClientList();
+                updateTargetSelect();
+                updateWolClientSelect();
+            });
+
+            // 监听WoL结果
+            socket.on('wol-result', (result) => {
+                if (result.success) {
+                    addLog('success', result.message);
+                } else {
+                    addLog('error', result.message);
+                }
+            });
+
+            // 监听批量WoL结果
+            socket.on('wol-batch-result', (data) => {
+                data.results.forEach(result => {
+                    if (result.success) {
+                        addLog('success', `${result.macAddress}: ${result.message}`);
+                    } else {
+                        addLog('error', `${result.macAddress}: ${result.message}`);
+                    }
+                });
+                addLog('info', '批量唤醒信号发送完成');
+            });
+
+            // 退出登录
+            window.logout = function() {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                socket.disconnect();
+                window.location.href = '/login.html';
+            };
+        };
+
+        // 渲染客户端列表
+        function renderClientList() {
+            const clientListDiv = document.getElementById('clientList');
+            clientListDiv.innerHTML = '';
+
+            registeredClients.forEach(client => {
+                const clientItem = document.createElement('div');
+                clientItem.className = 'ip-item';
+                clientItem.innerHTML = `
+                    <div class="ip-info">
+                        <span class="ip-address">${client.hostname}</span>
+                        <span class="ip-status">
+                            <span class="status-indicator status-online"></span>
+                            在线 - IP: ${client.ipAddresses.join(', ')}
+                        </span>
+                        <small style="color: #666; margin-top: 5px; display: block;">
+                            ${client.osType} ${client.osVersion} - ${client.cpuCount} CPU
+                        </small>
+                        <small style="color: #888; margin-top: 2px; display: block;">
+                            MAC: ${client.macAddress}
+                        </small>
+                    </div>
+                `;
+                clientListDiv.appendChild(clientItem);
+            });
+        }
+
+        // 更新目标客户端选择框
+        function updateTargetSelect() {
+            const select = document.getElementById('selectedTarget');
+            select.innerHTML = '';
+
+            registeredClients.forEach(client => {
+                client.ipAddresses.forEach(ip => {
+                    const option = document.createElement('option');
+                    option.value = ip;
+                    option.textContent = `${client.hostname} (${ip})`;
+                    select.appendChild(option);
+                });
+            });
+        }
+
+        // 显示/隐藏应用程序路径或网页地址输入框
+        function showAppPath() {
+            const commandType = document.getElementById('commandType').value;
+            const appPathGroup = document.getElementById('appPathGroup');
+            const appPathLabel = document.getElementById('appPathLabel');
+            const appPathInput = document.getElementById('appPath');
+            const appPathHint = document.getElementById('appPathHint');
+            
+            if (commandType === 'open-app' || commandType === 'open-url') {
+                appPathGroup.style.display = 'block';
+                
+                if (commandType === 'open-app') {
+                    appPathLabel.textContent = '应用程序路径:';
+                    appPathInput.placeholder = '例如: C:\Program Files\Google\Chrome\chrome.exe';
+                    appPathHint.textContent = '提示: 选择常见应用程序可以快速填充路径';
+                } else if (commandType === 'open-url') {
+                    appPathLabel.textContent = '网页地址:';
+                    appPathInput.placeholder = '例如: https://www.google.com 或 https://www.baidu.com';
+                    appPathHint.textContent = '提示: 选择常见网页可以快速填充地址';
+                }
+            } else {
+                appPathGroup.style.display = 'none';
+            }
+        }
+
+        // 选择常见应用程序
+        function selectCommonApp() {
+            const commonAppsSelect = document.getElementById('commonApps');
+            const appPathInput = document.getElementById('appPath');
+            const selectedValue = commonAppsSelect.value;
+            
+            if (selectedValue) {
+                appPathInput.value = selectedValue;
+                addLog('info', '已填充应用程序路径: ' + selectedValue);
+            }
+        }
+
+        // 发送单个指令
+        function sendCommand() {
+            const targetIp = document.getElementById('selectedTarget').value;
+            const commandType = document.getElementById('commandType').value;
+            const appPath = document.getElementById('appPath').value.trim();
+
+            if (!targetIp) {
+                addLog('error', '请选择目标 IP 地址');
+                return;
+            }
+
+            if ((commandType === 'open-app' || commandType === 'open-url') && !appPath) {
+                const message = commandType === 'open-app' ? '请输入应用程序路径' : '请输入网页地址';
+                addLog('error', message);
+                return;
+            }
+
+            addLog('info', `正在发送指令到 ${targetIp}...`);
+
+            socket.emit('execute-command', {
+                targetIp,
+                command: commandType,
+                appPath: (commandType === 'open-app' || commandType === 'open-url') ? appPath : undefined
+            });
+        }
+
+        // 发送批量指令
+        function sendBatchCommand() {
+            const commandType = document.getElementById('commandType').value;
+            const appPath = document.getElementById('appPath').value.trim();
+
+            if (ipAddresses.length === 0) {
+                addLog('error', '请先添加 IP 地址到列表');
+                return;
+            }
+
+            if (commandType === 'open-app' && !appPath) {
+                addLog('error', '请输入应用程序路径');
+                return;
+            }
+
+            addLog('info', `正在向 ${ipAddresses.length} 个客户端发送批量指令...`);
+
+            socket.emit('execute-batch-command', {
+                targetIps: ipAddresses,
+                command: commandType,
+                appPath: commandType === 'open-app' ? appPath : undefined
+            });
+        }
+
+        // 添加日志
+        function addLog(type, message) {
+            const logArea = document.getElementById('logArea');
+            const time = new Date().toLocaleString('zh-CN');
+            const logEntry = document.createElement('div');
+            logEntry.className = 'log-entry';
+            logEntry.innerHTML = `
+                <span class="log-time">${time}</span>
+                <span class="log-${type}">${message}</span>
+            `;
+            logArea.appendChild(logEntry);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+
+        // Wake-on-LAN: 更新客户端选择框
+        function updateWolClientSelect() {
+            const select = document.getElementById('wolClientSelect');
+            select.innerHTML = '<option value="">-- 选择客户端 --</option>';
+
+            registeredClients.forEach(client => {
+                const option = document.createElement('option');
+                option.value = client.macAddress;
+                option.textContent = `${client.hostname} (${client.macAddress})`;
+                select.appendChild(option);
+            });
+        }
+
+        // Wake-on-LAN: 监听客户端选择变化
+        document.getElementById('wolClientSelect').addEventListener('change', function() {
+            const macAddress = this.value;
+            if (macAddress) {
+                document.getElementById('wolMacAddress').value = macAddress;
+                addLog('info', `已选择客户端 MAC地址: ${macAddress}`);
+            }
+        });
+
+        // Wake-on-LAN: 发送单个唤醒信号
+        function sendWol() {
+            const macAddress = document.getElementById('wolMacAddress').value.trim();
+            const broadcastAddress = document.getElementById('wolBroadcast').value.trim();
+
+            if (!macAddress) {
+                addLog('error', '请输入MAC地址');
+                return;
+            }
+
+            // 验证MAC地址格式
+            const macRegex = /^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/;
+            if (!macRegex.test(macAddress)) {
+                addLog('error', 'MAC地址格式不正确，请使用正确的格式 (例如: 00:11:22:33:44:55)');
+                return;
+            }
+
+            addLog('info', `正在发送Wake-on-LAN魔术包到 ${macAddress}...`);
+
+            socket.emit('wake-on-lan', {
+                macAddress,
+                broadcastAddress: broadcastAddress || '255.255.255.255'
+            });
+        }
+
+        // Wake-on-LAN: 批量唤醒所有客户端
+        function sendWolBatch() {
+            if (registeredClients.length === 0) {
+                addLog('error', '没有可唤醒的客户端');
+                return;
+            }
+
+            const macAddresses = registeredClients.map(client => client.macAddress);
+            const broadcastAddress = document.getElementById('wolBroadcast').value.trim();
+
+            addLog('info', `正在向 ${macAddresses.length} 个客户端发送Wake-on-LAN魔术包...`);
+
+            socket.emit('wake-on-lan-batch', {
+                macAddresses,
+                broadcastAddress: broadcastAddress || '255.255.255.255'
+            });
+        }
+
+        // 监听Wake-on-LAN结果
+        socket.on('wol-result', (result) => {
+            if (result.success) {
+                addLog('success', result.message);
+            } else {
+                addLog('error', result.message);
+            }
+        });
+
+        // 监听批量Wake-on-LAN结果
+        socket.on('wol-batch-result', (data) => {
+            data.results.forEach(result => {
+                if (result.success) {
+                    addLog('success', `Wake-on-LAN已发送: ${result.macAddress}`);
+                } else {
+                    addLog('error', `Wake-on-LAN失败: ${result.macAddress} - ${result.message}`);
+                }
+            });
+            addLog('info', '批量Wake-on-LAN发送完成');
+        });
+
+        // 发送批量指令
+        function sendBatchCommand() {
+            const commandType = document.getElementById('commandType').value;
+            const appPath = document.getElementById('appPath').value.trim();
+
+            if (registeredClients.length === 0) {
+                addLog('error', '没有在线客户端可以发送指令');
+                return;
+            }
+
+            if ((commandType === 'open-app' || commandType === 'open-url') && !appPath) {
+                const message = commandType === 'open-app' ? '请输入应用程序路径' : '请输入网页地址';
+                addLog('error', message);
+                return;
+            }
+
+            // 收集所有客户端的IP地址
+            const targetIps = [];
+            registeredClients.forEach(client => {
+                client.ipAddresses.forEach(ip => {
+                    if (!targetIps.includes(ip)) {
+                        targetIps.push(ip);
+                    }
+                });
+            });
+
+            addLog('info', `正在向 ${registeredClients.length} 个客户端发送批量指令...`);
+
+            socket.emit('execute-batch-command', {
+                targetIps,
+                command: commandType,
+                appPath: (commandType === 'open-app' || commandType === 'open-url') ? appPath : undefined
+            });
+        }
+    </script>
+</body>
+</html>

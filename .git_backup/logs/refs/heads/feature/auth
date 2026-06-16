@@ -1,0 +1,4 @@
+0000000000000000000000000000000000000000 349f9e4b67c3ca6b28690910529f209e230aef95 Your Name <your.email@example.com> 1781015229 +0800	branch: Created from HEAD
+0000000000000000000000000000000000000000 a364fbf880dad9be2ad90d483ec49ea5edd19db1 Your Name <your.email@example.com> 1781015241 +0800	commit (initial): Add user authentication system
+0000000000000000000000000000000000000000 9443fdbe075c8703e33b35d1811c0a22f828aeec Your Name <your.email@example.com> 1781015318 +0800	commit (initial): Add user authentication system with JWT
+0000000000000000000000000000000000000000 71fab78f46be50de4b0a5bb3088ebc7e20b8e781 Your Name <your.email@example.com> 1781015428 +0800	commit (initial): Add user authentication system with JWT and client secret
