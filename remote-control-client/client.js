@@ -6,7 +6,8 @@ const wol = require('wake_on_lan');
 
 // 服务器配置
 // const SERVER_URL = 'http://3.52.2.70:3000';
-const SERVER_URL = 'http://192.168.10.106:3000';
+// const SERVER_URL = 'http://192.168.10.106:3000';
+const SERVER_URL = 'http://3.52.11.11:3000';
 const CLIENT_SECRET = 'remote-control-client-secret';
 console.log(`🔌 启动远程控制客户端...`);
 console.log(`📡 连接到服务器: ${SERVER_URL}`);
@@ -314,7 +315,7 @@ function wakeOnLan(macAddress, broadcastAddress) {
   console.log(`🔔 正在发送Wake-on-LAN魔术包到 ${macAddress}...`);
   
   try {
-    wol.wake(macAddress, { address: broadcast }, (error) => {
+    wol.wake(macAddress, { address: broadcast, port: 9 }, (error) => {
       if (error) {
         console.error(`❌ Wake-on-LAN发送失败:`, error.message);
       } else {

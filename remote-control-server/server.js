@@ -260,7 +260,7 @@ io.on('connection', (socket) => {
     const broadcast = broadcastAddress || '255.255.255.255';
     
     try {
-      wol.wake(macAddress, { address: broadcast }, (error) => {
+      wol.wake(macAddress, { address: broadcast, port: 9 }, (error) => {
         if (error) {
           console.error('❌ Wake-on-LAN发送失败:', error);
           socket.emit('wol-result', {
@@ -298,7 +298,7 @@ io.on('connection', (socket) => {
     
     macAddresses.forEach((macAddress) => {
       try {
-        wol.wake(macAddress, { address: broadcast }, (error) => {
+        wol.wake(macAddress, { address: broadcast, port: 9 }, (error) => {
           if (error) {
             console.error(`❌ Wake-on-LAN发送失败 (${macAddress}):`, error);
             results.push({
@@ -579,7 +579,7 @@ app.post('/api/wol', authenticateToken, (req, res) => {
   const broadcast = broadcastAddress || '255.255.255.255';
   
   try {
-    wol.wake(macAddress, { address: broadcast }, (error) => {
+    wol.wake(macAddress, { address: broadcast, port: 9 }, (error) => {
       if (error) {
         console.error('❌ Wake-on-LAN API发送失败:', error);
         res.json({
@@ -622,7 +622,7 @@ app.post('/api/wol-batch', authenticateToken, (req, res) => {
   
   macAddresses.forEach((macAddress) => {
     try {
-      wol.wake(macAddress, { address: broadcast }, (error) => {
+      wol.wake(macAddress, { address: broadcast, port: 9 }, (error) => {
         if (error) {
           console.error(`❌ Wake-on-LAN批量发送失败 (${macAddress}):`, error);
           results.push({
