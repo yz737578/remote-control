@@ -6,6 +6,7 @@ const path = require('path');
 const wol = require('wake_on_lan');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const os = require('os');
 
 const app = express();
 
@@ -246,7 +247,7 @@ io.on('connection', (socket) => {
   socket.on('wake-on-lan', (data) => {
     console.log(`Received Wake-on-LAN request:`, data);
     
-    const { macAddress, broadcastAddress } = data;
+    const { macAddress, broadcastAddress, targetIp } = data;
     
     if (!macAddress) {
       socket.emit('wol-result', {
@@ -256,11 +257,12 @@ io.on('connection', (socket) => {
       return;
     }
     
-    // 使用默认广播地址或自定义地址
-    const broadcast = broadcastAddress || '255.255.255.255';
+    // 确定目标地址：优先使用目标IP（单播模式），否则使用广播地址
+    const targetAddress = targetIp || broadcastAddress || '255.255.255.255';
+    const isUnicast = !!targetIp;
     
     try {
-      wol.wake(macAddress, { address: broadcast, port: 9 }, (error) => {
+      wol.wake(macAddress, { address: targetAddress, port: 9 }, (error) => {
         if (error) {
           console.error('❌ Wake-on-LAN发送失败:', error);
           socket.emit('wol-result', {
@@ -269,10 +271,11 @@ io.on('connection', (socket) => {
             macAddress
           });
         } else {
-          console.log(`✅ Wake-on-LAN魔术包已发送到: ${macAddress}`);
+          const mode = isUnicast ? '单播' : '广播';
+          console.log(`✅ Wake-on-LAN魔术包已${mode}发送到: ${macAddress}`);
           socket.emit('wol-result', {
             success: true,
-            message: `Wake-on-LAN魔术包已发送到 ${macAddress}`,
+            message: `Wake-on-LAN魔术包已${mode}发送到 ${macAddress}`,
             macAddress
           });
         }
@@ -653,6 +656,37 @@ app.post('/api/wol-batch', authenticateToken, (req, res) => {
   setTimeout(() => {
     res.json({ results });
   }, 1000);
+});
+
+// 获取服务器网络接口（用于WOL）
+app.get('/api/network-interfaces', authenticateToken, (req, res) => {
+  const interfaces = os.networkInterfaces();
+  const result = [];
+  
+  for (const [name, addresses] of Object.entries(interfaces)) {
+    for (const addr of addresses) {
+      if (addr.family === 'IPv4' && !addr.internal) {
+        // 计算子网广播地址
+        const ipParts = addr.address.split('.');
+        const netmaskParts = addr.netmask.split('.');
+        const broadcastParts = [];
+        
+        for (let i = 0; i < 4; i++) {
+          broadcastParts.push(String(parseInt(ipParts[i]) | (255 - parseInt(netmaskParts[i]))));
+        }
+        
+        result.push({
+          name,
+          address: addr.address,
+          netmask: addr.netmask,
+          broadcast: broadcastParts.join('.'),
+          mac: addr.mac
+        });
+      }
+    }
+  }
+  
+  res.json({ interfaces: result });
 });
 
 const PORT = process.env.PORT || 3000;

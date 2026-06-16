@@ -377,6 +377,16 @@
                 </p>
                 
                 <div class="form-group">
+                    <label for="wolInterface">选择网络接口:</label>
+                    <select id="wolInterface" onchange="updateBroadcastFromInterface()">
+                        <option value="">-- 选择网络接口 --</option>
+                    </select>
+                    <small style="color: #666; display: block; margin-top: 5px;">
+                        选择与目标设备同网段的网络接口
+                    </small>
+                </div>
+
+                <div class="form-group">
                     <label for="wolClientSelect">选择目标客户端:</label>
                     <select id="wolClientSelect">
                         <option value="">-- 选择客户端 --</option>
@@ -392,10 +402,29 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="wolBroadcast">广播地址 (可选):</label>
+                    <label for="wolMode">发送模式:</label>
+                    <select id="wolMode" onchange="toggleWolMode()">
+                        <option value="broadcast">广播模式（同子网）</option>
+                        <option value="unicast">单播模式（跨子网）</option>
+                    </select>
+                    <small style="color: #666; display: block; margin-top: 5px;">
+                        跨子网唤醒请选择"单播模式"
+                    </small>
+                </div>
+
+                <div class="form-group" id="wolTargetIpGroup">
+                    <label for="wolTargetIp">目标IP地址:</label>
+                    <input type="text" id="wolTargetIp" placeholder="例如: 3.52.2.70" />
+                    <small style="color: #666; display: block; margin-top: 5px;">
+                        输入要唤醒设备的IP地址
+                    </small>
+                </div>
+
+                <div class="form-group" id="wolBroadcastGroup">
+                    <label for="wolBroadcast">广播地址:</label>
                     <input type="text" id="wolBroadcast" placeholder="255.255.255.255" value="255.255.255.255" />
                     <small style="color: #666; display: block; margin-top: 5px;">
-                        默认使用255.255.255.255广播到整个局域网
+                        推荐使用子网广播地址（如 192.168.1.255），而非全局广播地址
                     </small>
                 </div>
 
@@ -415,6 +444,7 @@
     <script>
         // 存储已注册的客户端
         let registeredClients = [];
+        let networkInterfaces = [];
         let socket = null;
         let token = localStorage.getItem('token');
         let user = JSON.parse(localStorage.getItem('user') || 'null');
@@ -459,6 +489,10 @@
                     updateTargetSelect();
                     updateWolClientSelect();
                 });
+                // 获取网络接口列表
+                fetchNetworkInterfaces();
+                // 初始化WOL模式显示（默认隐藏单播IP输入框）
+                toggleWolMode();
             });
 
             // 监听指令执行结果
@@ -663,6 +697,68 @@
             logArea.scrollTop = logArea.scrollHeight;
         }
 
+        // Wake-on-LAN: 获取网络接口列表
+        function fetchNetworkInterfaces() {
+            fetch('/api/network-interfaces', {
+                headers: {
+                    'Authorization': 'Bearer ' + token
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                networkInterfaces = data.interfaces;
+                updateWolInterfaceSelect();
+                addLog('info', `已获取 ${networkInterfaces.length} 个网络接口`);
+            })
+            .catch(error => {
+                console.error('获取网络接口失败:', error);
+                addLog('error', '获取网络接口失败');
+            });
+        }
+
+        // Wake-on-LAN: 更新网络接口选择框
+        function updateWolInterfaceSelect() {
+            const select = document.getElementById('wolInterface');
+            select.innerHTML = '<option value="">-- 选择网络接口 --</option>';
+
+            networkInterfaces.forEach(iface => {
+                const option = document.createElement('option');
+                option.value = iface.address;
+                option.textContent = `${iface.name} (${iface.address}) - 广播: ${iface.broadcast}`;
+                option.setAttribute('data-broadcast', iface.broadcast);
+                select.appendChild(option);
+            });
+        }
+
+        // Wake-on-LAN: 根据选择的网络接口更新广播地址
+        function updateBroadcastFromInterface() {
+            const select = document.getElementById('wolInterface');
+            const selectedOption = select.options[select.selectedIndex];
+            const broadcastInput = document.getElementById('wolBroadcast');
+            
+            if (selectedOption && selectedOption.dataset.broadcast) {
+                broadcastInput.value = selectedOption.dataset.broadcast;
+                addLog('info', `已设置广播地址: ${selectedOption.dataset.broadcast}`);
+            }
+        }
+
+        // Wake-on-LAN: 切换发送模式
+        function toggleWolMode() {
+            const mode = document.getElementById('wolMode').value;
+            const targetIpGroup = document.getElementById('wolTargetIpGroup');
+            const broadcastGroup = document.getElementById('wolBroadcastGroup');
+            
+            if (mode === 'unicast') {
+                targetIpGroup.style.display = 'block';
+                broadcastGroup.style.display = 'none';
+                addLog('info', '已切换到单播模式（适用于跨子网唤醒）');
+            } else {
+                targetIpGroup.style.display = 'none';
+                broadcastGroup.style.display = 'block';
+                addLog('info', '已切换到广播模式（适用于同子网唤醒）');
+            }
+        }
+
         // Wake-on-LAN: 更新客户端选择框
         function updateWolClientSelect() {
             const select = document.getElementById('wolClientSelect');
@@ -688,6 +784,8 @@
         // Wake-on-LAN: 发送单个唤醒信号
         function sendWol() {
             const macAddress = document.getElementById('wolMacAddress').value.trim();
+            const mode = document.getElementById('wolMode').value;
+            const targetIp = document.getElementById('wolTargetIp').value.trim();
             const broadcastAddress = document.getElementById('wolBroadcast').value.trim();
 
             if (!macAddress) {
@@ -702,11 +800,29 @@
                 return;
             }
 
-            addLog('info', `正在发送Wake-on-LAN魔术包到 ${macAddress}...`);
+            // 单播模式需要目标IP
+            if (mode === 'unicast' && !targetIp) {
+                addLog('error', '单播模式需要输入目标IP地址');
+                return;
+            }
+
+            // 验证IP地址格式
+            if (mode === 'unicast') {
+                const ipRegex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+                if (!ipRegex.test(targetIp)) {
+                    addLog('error', '目标IP地址格式不正确');
+                    return;
+                }
+            }
+
+            const modeText = mode === 'unicast' ? '单播' : '广播';
+            const targetText = mode === 'unicast' ? `${targetIp}` : `${broadcastAddress || '255.255.255.255'}`;
+            addLog('info', `正在${modeText}发送Wake-on-LAN魔术包到 ${macAddress} (目标: ${targetText})...`);
 
             socket.emit('wake-on-lan', {
                 macAddress,
-                broadcastAddress: broadcastAddress || '255.255.255.255'
+                targetIp: mode === 'unicast' ? targetIp : undefined,
+                broadcastAddress: mode === 'broadcast' ? (broadcastAddress || '255.255.255.255') : undefined
             });
         }
 
